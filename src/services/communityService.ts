@@ -3,12 +3,31 @@ import type { Paginated } from "@/types/academics";
 import type { CommunityPost, CommunityPostDetail, PostStatus, CommentStatus } from "@/types/community";
 import { buildQuery, httpDelete, httpGet, httpPatch } from "./http";
 
-export const listPosts = (
+export const listPosts = async (
   { page = 1, limit = 20 }: { page?: number; limit?: number } = {},
-) =>
-  httpGet<Paginated<CommunityPost>>(
+): Promise<Paginated<CommunityPost>> => {
+  const result = await httpGet<CommunityPost[] | Paginated<CommunityPost>>(
     API_ENDPOINTS.COMMUNITY.POSTS + buildQuery({ page, limit }),
   );
+
+  // `GET /community/posts` returns a bare array in `data` rather than `{ data, meta }`.
+  if (Array.isArray(result)) {
+    const hasMore = limit > 0 && result.length === limit;
+    return {
+      data: result,
+      meta: {
+        total: (page - 1) * limit + result.length + (hasMore ? 1 : 0),
+        page,
+        limit,
+      },
+    };
+  }
+
+  return {
+    data: Array.isArray(result?.data) ? result.data : [],
+    meta: result?.meta ?? { total: 0, page, limit },
+  };
+};
 
 export const getPostDetail = (
   id: string,

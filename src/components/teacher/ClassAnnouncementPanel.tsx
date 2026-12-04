@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ComponentCard from "@/components/common/ComponentCard";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -46,6 +46,7 @@ export default function ClassAnnouncementPanel({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [reloadTick, setReloadTick] = useState(0);
 
   // Editing state
   const [editing, setEditing] = useState<Announcement | null>(null);
@@ -59,22 +60,28 @@ export default function ClassAnnouncementPanel({
     [allOfferings, offering.id],
   );
 
-  const fetchAnnouncements = useCallback(async () => {
-    setLoadingList(true);
-    try {
-      const res = await listAnnouncements({ offering_id: offering.id, limit: 50 });
-      setAnnouncements(res.data);
-      setListError(null);
-    } catch (err) {
-      setListError(errorMessage(err, "Failed to load announcements for this class."));
-    } finally {
-      setLoadingList(false);
-    }
-  }, [offering.id]);
-
   useEffect(() => {
-    void fetchAnnouncements();
-  }, [fetchAnnouncements]);
+    let alive = true;
+
+    void (async () => {
+      setLoadingList(true);
+      try {
+        const res = await listAnnouncements({ offering_id: offering.id, limit: 50 });
+        if (!alive) return;
+        setAnnouncements(res.data);
+        setListError(null);
+      } catch (err) {
+        if (!alive) return;
+        setListError(errorMessage(err, "Failed to load announcements for this class."));
+      } finally {
+        if (alive) setLoadingList(false);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [offering.id, reloadTick]);
 
   const toggle = (id: string) => {
     setSelected((previous) =>
@@ -137,7 +144,7 @@ export default function ClassAnnouncementPanel({
         setContent("");
         setSelected([offering.id]);
       }
-      void fetchAnnouncements();
+      setReloadTick((n) => n + 1);
     } catch (error) {
       setFeedback({
         variant: "error",
@@ -163,7 +170,7 @@ export default function ClassAnnouncementPanel({
       if (editing?.id === pendingDelete.id) {
         cancelEdit();
       }
-      void fetchAnnouncements();
+      setReloadTick((n) => n + 1);
     } catch (err) {
       setFeedback({
         variant: "error",

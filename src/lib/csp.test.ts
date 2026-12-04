@@ -139,11 +139,20 @@ describe("buildCsp — hardening directives", () => {
     expect(parse(buildCsp("n", false))["style-src"]).toContain("'unsafe-inline'");
   });
 
-  it("upgrades insecure requests in production only", async () => {
-    const { buildCsp } = await load();
+  it("upgrades insecure requests only for HTTPS production requests", async () => {
+    const { buildCsp, isHttpsRequest } = await load();
     expect(buildCsp("n", false)).toContain("upgrade-insecure-requests");
-    // Would break the plain-http dev server.
+    expect(buildCsp("n", false, { isHttps: true })).toContain("upgrade-insecure-requests");
+    // Plain HTTP (`next dev` or local `next start` over http://) must not upgrade.
+    expect(buildCsp("n", false, { isHttps: false })).not.toContain("upgrade-insecure-requests");
     expect(buildCsp("n", true)).not.toContain("upgrade-insecure-requests");
+    expect(buildCsp("n", true, { isHttps: true })).not.toContain("upgrade-insecure-requests");
+
+    expect(isHttpsRequest("https:", null)).toBe(true);
+    expect(isHttpsRequest("http:", "https")).toBe(true);
+    expect(isHttpsRequest("http:", "https, http")).toBe(true);
+    expect(isHttpsRequest("http:", null)).toBe(false);
+    expect(isHttpsRequest("http:", "http")).toBe(false);
   });
 
   it("emits a syntactically well-formed policy", async () => {

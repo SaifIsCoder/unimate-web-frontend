@@ -45,7 +45,24 @@ export const generateNonce = (): string => {
   return btoa(binary);
 };
 
-export const buildCsp = (nonce: string, isDev: boolean): string => {
+export type CspOptions = {
+  isHttps?: boolean;
+};
+
+/** Returns true when the incoming request arrived over HTTPS (directly or via proxy). */
+export const isHttpsRequest = (
+  protocol: string,
+  forwardedProto: string | null,
+): boolean => {
+  const firstForwarded = forwardedProto?.split(",")[0]?.trim().toLowerCase();
+  return firstForwarded === "https" || protocol.toLowerCase() === "https:";
+};
+
+export const buildCsp = (
+  nonce: string,
+  isDev: boolean,
+  options: CspOptions = {},
+): string => {
   const api = apiOrigin();
 
   const directives: Record<string, string[]> = {
@@ -87,6 +104,8 @@ export const buildCsp = (nonce: string, isDev: boolean): string => {
     .map(([directive, values]) => `${directive} ${values.join(" ")}`)
     .join("; ");
 
-  // Pointless over plain http in local dev, and it would break the dev server.
-  return isDev ? policy : `${policy}; upgrade-insecure-requests`;
+  // Emit only when serving HTTPS in production; plain HTTP (`next dev` or local
+  // `next start` on http://localhost) would otherwise upgrade prefetches to https://.
+  const upgradeInsecure = !isDev && (options.isHttps ?? true);
+  return upgradeInsecure ? `${policy}; upgrade-insecure-requests` : policy;
 };

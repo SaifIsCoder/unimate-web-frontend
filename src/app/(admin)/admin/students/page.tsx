@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ComponentCard from "@/components/common/ComponentCard";
@@ -76,36 +76,41 @@ export default function StudentDirectoryPage() {
   }, []);
 
   // Fetch students with server-side filters, pagination & sorting
-  const fetchStudents = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await listStudents({
-        page,
-        limit,
-        search: search.trim() || undefined,
-        department_id: departmentId ? Number(departmentId) : undefined,
-        batch: batch ? Number(batch) : undefined,
-        semester: semesterFilter || undefined,
-        is_active: isActiveFilter || undefined,
-        sortBy: sortBy as any,
-        sortOrder,
-      });
-      setStudents(response.data || []);
-      setMeta(response.meta);
-      setListError(null);
-    } catch (error) {
-      setStudents([]);
-      setListError(errorMessage(error, "Could not load students."));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, limit, search, departmentId, batch, semesterFilter, isActiveFilter, sortBy, sortOrder]);
-
   useEffect(() => {
-    if (mode === "all") {
-      void fetchStudents();
-    }
-  }, [fetchStudents, mode]);
+    if (mode !== "all") return;
+    let alive = true;
+
+    void (async () => {
+      setLoading(true);
+      try {
+        const response = await listStudents({
+          page,
+          limit,
+          search: search.trim() || undefined,
+          department_id: departmentId ? Number(departmentId) : undefined,
+          batch: batch ? Number(batch) : undefined,
+          semester: semesterFilter || undefined,
+          is_active: isActiveFilter || undefined,
+          sortBy: sortBy as any,
+          sortOrder,
+        });
+        if (!alive) return;
+        setStudents(response.data || []);
+        setMeta(response.meta);
+        setListError(null);
+      } catch (error) {
+        if (!alive) return;
+        setStudents([]);
+        setListError(errorMessage(error, "Could not load students."));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [mode, page, limit, search, departmentId, batch, semesterFilter, isActiveFilter, sortBy, sortOrder]);
 
   const handleResetFilters = () => {
     setSearch("");

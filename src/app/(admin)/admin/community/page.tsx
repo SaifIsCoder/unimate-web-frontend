@@ -21,14 +21,24 @@ export default function CommunityModerationPage() {
   const [pendingRestore, setPendingRestore] = useState<CommunityPost | null>(null);
   const [mutating, setMutating] = useState(false);
 
+  const applyPostsPage = (
+    response: Awaited<ReturnType<typeof listPosts>>,
+    targetPage: number,
+  ) => {
+    const nextPosts = Array.isArray(response?.data) ? response.data : [];
+    const total = response?.meta?.total ?? nextPosts.length;
+    const pageLimit = response?.meta?.limit || 10;
+    setPosts(nextPosts);
+    setTotalPages(Math.max(1, Math.ceil(total / pageLimit)));
+    setPage(targetPage);
+  };
+
   const fetchPage = async (p: number, resetLoading = true) => {
     if (resetLoading) setLoading(true);
     setFeedback(null);
     try {
       const response = await listPosts({ page: p, limit: 10 });
-      setPosts(response.data);
-      setTotalPages(Math.ceil(response.meta.total / response.meta.limit) || 1);
-      setPage(p);
+      applyPostsPage(response, p);
     } catch (err) {
       setFeedback({
         variant: "error",
@@ -47,9 +57,7 @@ export default function CommunityModerationPage() {
       try {
         const response = await listPosts({ page: 1, limit: 10 });
         if (!alive) return;
-        setPosts(response.data);
-        setTotalPages(Math.ceil(response.meta.total / response.meta.limit) || 1);
-        setPage(1);
+        applyPostsPage(response, 1);
       } catch (err) {
         if (!alive) return;
         setFeedback({
@@ -168,7 +176,7 @@ export default function CommunityModerationPage() {
                   </span>
                   <button
                     onClick={() => void fetchPage(page + 1)}
-                    disabled={page === totalPages}
+                    disabled={page >= totalPages}
                     className="rounded px-3 py-1 text-sm font-medium text-gray-700 disabled:opacity-50 dark:text-gray-300"
                   >
                     Next &rarr;

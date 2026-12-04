@@ -44,6 +44,7 @@ export default function SchedulePanel({
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   // Cross-offering slot index for advisory clash detection
   const [crossIndex, setCrossIndex] = useState<IndexedSlot[]>([]);
@@ -67,26 +68,32 @@ export default function SchedulePanel({
 
   const offeringLabel = `${offering.course_code} · Sec ${offering.section}`;
 
-  const loadTimetable = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
-    try {
-      const [slotData, exceptionData] = await Promise.all([
-        listSlots(offering.id),
-        listExceptions(offering.id),
-      ]);
-      setSlots(slotData);
-      setExceptions(exceptionData);
-    } catch (err) {
-      setFetchError(errorMessage(err, "Failed to load class schedule."));
-    } finally {
-      setLoading(false);
-    }
-  }, [offering.id]);
-
   useEffect(() => {
-    void loadTimetable();
-  }, [loadTimetable]);
+    let alive = true;
+
+    void (async () => {
+      setLoading(true);
+      setFetchError(null);
+      try {
+        const [slotData, exceptionData] = await Promise.all([
+          listSlots(offering.id),
+          listExceptions(offering.id),
+        ]);
+        if (!alive) return;
+        setSlots(slotData);
+        setExceptions(exceptionData);
+      } catch (err) {
+        if (!alive) return;
+        setFetchError(errorMessage(err, "Failed to load class schedule."));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [offering.id, reloadTick]);
 
   const view = useMemo(
     () => buildWeekView(slots, exceptions),
@@ -143,7 +150,7 @@ export default function SchedulePanel({
         message: `${payload.day_of_week} ${payload.start_time}–${payload.end_time} is now scheduled.`,
       });
       setSlotFormOpen(false);
-      void loadTimetable();
+      setReloadTick((n) => n + 1);
     } catch (err) {
       setSlotServerError(
         errorMessage(err, "Could not add this schedule slot due to a conflict."),
@@ -164,7 +171,7 @@ export default function SchedulePanel({
         message: `${payload.exception_type} on ${payload.date} is recorded.`,
       });
       setExceptionFormOpen(false);
-      void loadTimetable();
+      setReloadTick((n) => n + 1);
     } catch (err) {
       setExceptionServerError(
         errorMessage(err, "Could not save this schedule exception."),
@@ -194,7 +201,7 @@ export default function SchedulePanel({
         });
         setPendingExceptionDelete(null);
       }
-      void loadTimetable();
+      setReloadTick((n) => n + 1);
     } catch (err) {
       setFeedback({
         variant: "error",

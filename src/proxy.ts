@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decodeSessionHint, hasRole, homePathForRole, SESSION_COOKIE } from "@/lib/session";
 import { isPublicPath, isRetiredPath, ruleFor } from "@/lib/routes";
-import { buildCsp, generateNonce } from "@/lib/csp";
+import { buildCsp, generateNonce, isHttpsRequest } from "@/lib/csp";
 
 /**
  * Edge route gating and security headers.
@@ -35,7 +35,11 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const nonce = generateNonce();
-  const csp = buildCsp(nonce, isDev);
+  const isHttps = isHttpsRequest(
+    request.nextUrl.protocol,
+    request.headers.get("x-forwarded-proto"),
+  );
+  const csp = buildCsp(nonce, isDev, { isHttps });
 
   const redirect = (to: string, search = "") => {
     const url = request.nextUrl.clone();
