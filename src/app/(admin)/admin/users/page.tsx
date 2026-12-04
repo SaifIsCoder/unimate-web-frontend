@@ -116,13 +116,17 @@ export default function UserProvisioningPage() {
     if (form.password.length < 8) next.password = "Password must be at least 8 characters.";
     if (form.department_id === "") next.department_id = "Department is required.";
 
-    if (form.role === "student" && !form.roll_number.trim()) {
-      next.roll_number = "Roll number is required for students.";
-    }
-    if (form.role === "student" && form.batch) {
-      const batch = Number(form.batch);
-      if (!Number.isInteger(batch) || batch < 2000 || batch > 2100) {
-        next.batch = "Batch must be a year between 2000 and 2100.";
+    if (form.role === "student") {
+      if (!form.roll_number.trim()) {
+        next.roll_number = "Roll number is required for students.";
+      }
+      if (!form.batch) {
+        next.batch = "Batch is required for students.";
+      } else {
+        const batch = Number(form.batch);
+        if (!Number.isInteger(batch) || batch < 2000 || batch > 2100) {
+          next.batch = "Batch must be a year between 2000 and 2100.";
+        }
       }
     }
     if (form.role === "teacher" && !form.employee_id.trim()) {
@@ -261,7 +265,7 @@ export default function UserProvisioningPage() {
                     onChange={(e) => setField("roll_number", e.target.value)}
                   />
                 </FormRow>
-                <FormRow label="Batch" htmlFor="batch" error={errors.batch} hint="Optional intake year.">
+                <FormRow label="Batch" htmlFor="batch" required error={errors.batch} hint="Intake year (e.g. 2025).">
                   <Input
                     id="batch"
                     type="number"

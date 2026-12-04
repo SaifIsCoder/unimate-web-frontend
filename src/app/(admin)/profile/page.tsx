@@ -4,6 +4,10 @@ import React, { useEffect, useState } from "react";
 import ComponentCard from "@/components/common/ComponentCard";
 import FeedbackBanner, { errorMessage, type Feedback } from "@/components/admin/FeedbackBanner";
 import { useAuth } from "@/context/AuthContext";
+import Input from "@/components/form/input/InputField";
+import Label from "@/components/form/Label";
+import Button from "@/components/ui/button/Button";
+import { changePassword } from "@/services/authService";
 import {
   getMyAdminRecord,
   getMyProfile,
@@ -118,8 +122,7 @@ export default function ProfilePage() {
           />
         </svg>
         <p className="text-sm text-blue-light-700 dark:text-blue-light-400">
-          To update your profile details or reset your password, please contact a
-          system administrator.
+          Account information is provisioned by your system administrator. You can update your password below.
         </p>
       </div>
 
@@ -171,29 +174,120 @@ export default function ProfilePage() {
             )}
           </ComponentCard>
 
-          <ComponentCard title="Password">
-            {/*
-              Deliberately informational. The API's password endpoints cannot
-              serve this screen yet:
-                - /auth/reset-password and /auth/set-password reject admins (403)
-                  and, for teachers, work exactly once — `password_changed`
-                  locks them out afterwards.
-                - There is no authenticated "change my password" endpoint that
-                  verifies the current password and can be used repeatedly.
-              Tracked as BE-6 in dashboard_architecture_plan.md. Showing a form
-              that mostly 403s would be worse than showing nothing.
-            */}
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              Password changes are not yet self-service.
-            </p>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              {user?.role === "teacher"
-                ? "Teachers may set a password once, during first sign-in. To change it again, ask an administrator to reset your account."
-                : "Administrator passwords are managed through user provisioning. Ask a super admin to reset your account."}
-            </p>
-          </ComponentCard>
+          <PasswordChangeSection />
         </>
       )}
     </div>
+  );
+}
+
+function PasswordChangeSection() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setFeedback({
+        variant: "error",
+        title: "Validation Error",
+        message: "All fields are required.",
+      });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setFeedback({
+        variant: "error",
+        title: "Validation Error",
+        message: "New password and confirm password do not match.",
+      });
+      return;
+    }
+
+    const strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])/;
+    if (newPassword.length < 8 || !strongRegex.test(newPassword)) {
+      setFeedback({
+        variant: "error",
+        title: "Weak Password",
+        message:
+          "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character (!@#$%^&*).",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setFeedback({
+        variant: "success",
+        title: "Password Changed",
+        message: "Your password has been successfully updated.",
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      setFeedback({
+        variant: "error",
+        title: "Failed to Change Password",
+        message: errorMessage(err, "Please check your current password and try again."),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <ComponentCard title="Change Password">
+      <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
+        {feedback && <FeedbackBanner feedback={feedback} />}
+        <div>
+          <Label htmlFor="currentPassword">Current Password</Label>
+          <Input
+            id="currentPassword"
+            type="password"
+            placeholder="Enter your current password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            disabled={submitting}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="newPassword">New Password</Label>
+          <Input
+            id="newPassword"
+            type="password"
+            placeholder="Min 8 chars, uppercase, lowercase, number, symbol"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            disabled={submitting}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="confirmPassword">Confirm New Password</Label>
+          <Input
+            id="confirmPassword"
+            type="password"
+            placeholder="Re-enter your new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            disabled={submitting}
+            required
+          />
+        </div>
+        <div className="pt-2">
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Updating Password…" : "Update Password"}
+          </Button>
+        </div>
+      </form>
+    </ComponentCard>
   );
 }

@@ -120,11 +120,15 @@ export const getStoredUser = (): AuthUser | null => {
   }
 };
 
-const buildHeaders = (token: string | null, headers?: HeadersInit): HeadersInit => ({
-  "Content-Type": "application/json",
-  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  ...(headers || {}),
-});
+const buildHeaders = (token: string | null, headers?: HeadersInit): HeadersInit => {
+  const user = getStoredUser();
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(user?.role ? { "X-User-Role": user.role } : {}),
+    ...(headers || {}),
+  };
+};
 
 const safeParseJson = async (response: Response) => {
   try {

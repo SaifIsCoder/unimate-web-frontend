@@ -2,14 +2,15 @@
 
 import React, { useEffect, useState } from "react";
 import MetricCard from "./MetricCard";
-import API_ENDPOINTS from "@/config/api";
-import { fetchCount } from "@/services/http";
-import { listMyOfferings } from "@/services/teachingService";
+import { getMyAnalytics, type TeacherAnalyticsData } from "@/services/teachingService";
+import { GridIcon, GroupIcon, CheckCircleIcon, TaskIcon } from "@/icons";
 
 export default function TeacherAnalytics() {
-  const [counts, setCounts] = useState({
-    offerings: 0,
-    students: 0,
+  const [counts, setCounts] = useState<TeacherAnalyticsData>({
+    total_classes: 0,
+    total_students: 0,
+    total_assignments: 0,
+    avg_attendance: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,22 +20,9 @@ export default function TeacherAnalytics() {
 
     const loadCounts = async () => {
       try {
-        const offerings = await listMyOfferings();
-        let totalEnrolled = 0;
-
-        // Fetch counts for each offering to calculate total students
-        await Promise.all(
-          offerings.map(async (off) => {
-            const count = await fetchCount(API_ENDPOINTS.ENROLLMENTS.BY_OFFERING(off.id));
-            totalEnrolled += count;
-          })
-        );
-
+        const data = await getMyAnalytics();
         if (alive) {
-          setCounts({ 
-            offerings: offerings.length, 
-            students: totalEnrolled 
-          });
+          setCounts(data);
           setError(null);
         }
       } catch (err: any) {
@@ -58,18 +46,34 @@ export default function TeacherAnalytics() {
       <h3 className="mb-4 text-sm font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
         Your Overview
       </h3>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           title="My Classes"
-          value={counts.offerings}
+          value={counts.total_classes}
           loading={loading}
           error={error}
+          icon={<GridIcon className="size-6" />}
         />
         <MetricCard
           title="Total Students"
-          value={counts.students}
+          value={counts.total_students}
           loading={loading}
           error={error}
+          icon={<GroupIcon className="size-6" />}
+        />
+        <MetricCard
+          title="Avg Attendance"
+          value={`${counts.avg_attendance}%`}
+          loading={loading}
+          error={error}
+          icon={<CheckCircleIcon className="size-6" />}
+        />
+        <MetricCard
+          title="Total Assignments"
+          value={counts.total_assignments}
+          loading={loading}
+          error={error}
+          icon={<TaskIcon className="size-6" />}
         />
       </div>
     </div>

@@ -87,6 +87,7 @@ export default function SignInForm() {
                   <Input
                     type="email"
                     placeholder="you@university.edu"
+                    value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
@@ -98,6 +99,7 @@ export default function SignInForm() {
                     <Input
                       type={showPassword ? "text" : "password"}
                       placeholder="Enter your password"
+                      value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
                     <span
@@ -113,7 +115,7 @@ export default function SignInForm() {
                   </div>
                 </div>
                 <div>
-                  <Button className="w-full" size="sm" disabled={submitting}>
+                  <Button type="submit" className="w-full" size="sm" disabled={submitting}>
                     {submitting ? "Signing in…" : "Sign in"}
                   </Button>
                 </div>

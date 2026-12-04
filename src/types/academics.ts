@@ -67,8 +67,39 @@ export type Student = {
   roll_number: string;
   batch: number;
   email: string;
+  name?: string | null;
+  is_active?: boolean;
   department_id: number | null;
   department_name: string | null;
+  department_code?: string | null;
+  program?: string | null;
+  session?: string | null;
+  section?: string | null;
+  gender?: string | null;
+  date_of_birth?: string | null;
+  current_semester?: number | null;
+  phone?: string | null;
+  address?: string | null;
+  father_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_relation?: string | null;
+  emergency_phone?: string | null;
+  target_cgpa?: string | null;
+  study_intensity?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type StudentListFilter = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  department_id?: number | string;
+  batch?: number | string;
+  semester?: number | string;
+  is_active?: boolean | string;
+  sortBy?: "roll_number" | "name" | "email" | "batch" | "department" | "created_at" | "current_semester";
+  sortOrder?: "asc" | "desc";
 };
 
 export type EnrollmentStatus = "enrolled" | "dropped";
@@ -267,11 +298,18 @@ export type StudentDetail = Student & {
   address: string | null;
   father_name: string | null;
   guardian_phone: string | null;
+  guardian_relation: string | null;
   emergency_phone: string | null;
-  /** Decimal column — arrives from pg as a string. */
   target_cgpa: string | null;
   study_intensity: string | null;
+  program: string | null;
+  session: string | null;
+  section: string | null;
+  gender: string | null;
+  date_of_birth: string | null;
+  current_semester: number | null;
   created_at?: string;
+  updated_at?: string;
 };
 
 /** One row of `GET /students/:id/enrollments`. */
@@ -286,6 +324,134 @@ export type StudentEnrollment = {
   course_id: string;
   course_code: string;
   course_title: string;
+  credit_hours?: number;
+  teacher_id?: string | null;
+  teacher_name?: string | null;
+  teacher_email?: string | null;
+  mid_weight?: string;
+  sessional_weight?: string;
+  final_weight?: string;
+  practical_weight?: string;
+};
+
+// ── Student Master Profile Types ─────────────────────────────────────────────
+
+export type StudentWeeklySlot = {
+  schedule_id: string;
+  offering_id: string;
+  course_id: string;
+  course_code: string;
+  course_title: string;
+  section: string;
+  teacher_name?: string | null;
+  teacher_email?: string | null;
+  room: string | null;
+  start_time: string;
+  end_time: string;
+  exceptions?: ScheduleException[];
+};
+
+export type StudentTimetable = {
+  days: Record<string, StudentWeeklySlot[]>;
+  exceptions: ScheduleException[];
+};
+
+export type CourseAttendanceItem = {
+  enrollment_id: string;
+  offering_id: string;
+  semester: string;
+  section: string;
+  course_code: string;
+  course_title: string;
+  total_lectures: number;
+  present: number;
+  absent: number;
+  late: number;
+  leaves: number;
+  adjusted_total: number;
+  attendance_percentage: number;
+  eligible_for_exam: boolean;
+};
+
+export type StudentAttendanceSummary = {
+  student_id: string;
+  overall: {
+    total_lectures: number;
+    present: number;
+    absent: number;
+    late: number;
+    leaves: number;
+    attendance_percentage: number;
+    eligible_for_exam: boolean;
+  };
+  courses: CourseAttendanceItem[];
+};
+
+export type StudentAssignmentItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  subject: string;
+  course_code: string;
+  course_title: string;
+  due: string;
+  progress: number;
+  difficulty: string | null;
+  priority: string | null;
+  status: "pending" | "submitted" | "done" | "overdue";
+  type: string;
+  max_marks: number;
+  marks: number | null;
+  is_graded: boolean;
+  file_url: string | null;
+  text_content: string | null;
+  submitted_at: string | null;
+};
+
+export type AssessmentDetailItem = {
+  id: string;
+  assessment_type: AssessmentType;
+  reference_id: string | null;
+  title: string;
+  score: number;
+  max_score: number;
+  percentage: number;
+  created_at?: string;
+};
+
+export type CourseAssessments = {
+  offering_id: string;
+  course_id: string;
+  course_code: string;
+  course_title: string;
+  semester: string;
+  section: string;
+  credit_hours: number;
+  has_practical: boolean;
+  weights: {
+    mid_weight: number;
+    sessional_weight: number;
+    final_weight: number;
+    practical_weight: number;
+  };
+  summary: {
+    raw_marks: number;
+    final_marks: number;
+    letter_grade: string;
+    grade_point: number;
+    components: {
+      mid_term: number;
+      sessional: number;
+      final_exam: number;
+      practical: number;
+    };
+  };
+  assessments: AssessmentDetailItem[];
+};
+
+export type StudentAssessmentsResponse = {
+  student_id: string;
+  courses: CourseAssessments[];
 };
 
 /**
@@ -499,10 +665,36 @@ export type TranscriptCourse = {
   quality_points: number;
 };
 
+export type TranscriptSemester = {
+  semester: string;
+  credit_hours: number;
+  quality_points: number;
+  sgpa: number;
+  cumulative_credit_hours: number;
+  cumulative_quality_points: number;
+  cumulative_cgpa: number;
+  courses: TranscriptCourse[];
+};
+
+export type AcademicStanding = {
+  standing: string;
+  code: "GOOD_STANDING" | "PROBATION" | "CRITICAL_PROBATION" | "HONORS";
+  isProbation: boolean;
+  isCritical: boolean;
+  cgpa: number;
+  threshold: number;
+  message: string;
+  recommendation: string;
+};
+
 export type Transcript = {
   cgpa: number;
+  cgpa_raw?: number;
   total_credit_hours: number;
+  total_quality_points?: number;
+  academic_standing?: AcademicStanding;
   courses: TranscriptCourse[];
+  semesters?: TranscriptSemester[];
 };
 
 // ── Phase 6: notifications ───────────────────────────────────────────────────

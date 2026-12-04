@@ -32,10 +32,19 @@ export const buildAnnouncementPayload = (
 };
 
 export const listAnnouncements = (
-  { page = 1, limit = 20 }: { page?: number; limit?: number } = {},
+  {
+    page = 1,
+    limit = 20,
+    offering_id,
+  }: { page?: number; limit?: number; offering_id?: string } = {},
 ) =>
   httpGet<Paginated<Announcement>>(
-    API_ENDPOINTS.ANNOUNCEMENTS.ROOT + buildQuery({ page, limit }),
+    API_ENDPOINTS.ANNOUNCEMENTS.ROOT +
+      buildQuery({
+        page,
+        limit,
+        ...(offering_id ? { offering_id } : {}),
+      }),
   );
 
 export const createAnnouncement = (

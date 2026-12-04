@@ -13,6 +13,7 @@ export const API_ENDPOINTS = {
     LOGOUT: `${root}/auth/logout`,
     ME: `${root}/auth/me`,
     SET_PASSWORD: `${root}/auth/set-password`,
+    CHANGE_PASSWORD: `${root}/auth/change-password`,
   },
   USERS: {
     ROOT: `${root}/users`,
@@ -41,6 +42,7 @@ export const API_ENDPOINTS = {
     ROOT: `${root}/teachers`,
     ME: `${root}/teachers/me`,
     MY_OFFERINGS: `${root}/teachers/me/offerings`,
+    MY_ANALYTICS: `${root}/teachers/me/analytics`,
     BY_ID: (id: string) => `${root}/teachers/${id}`,
     OFFERINGS: (id: string) => `${root}/teachers/${id}/offerings`,
   },
@@ -51,6 +53,7 @@ export const API_ENDPOINTS = {
     ROOT: `${root}/schedules`,
     BY_ID: (id: string) => `${root}/schedules/${id}`,
     BY_OFFERING: (offeringId: string) => `${root}/schedules/offering/${offeringId}`,
+    STUDENT: (studentId: string) => `${root}/schedules/student/${studentId}`,
     EXCEPTIONS: `${root}/schedules/exceptions`,
     EXCEPTION_BY_ID: (id: string) => `${root}/schedules/exceptions/${id}`,
     EXCEPTIONS_BY_OFFERING: (offeringId: string) =>
@@ -60,6 +63,7 @@ export const API_ENDPOINTS = {
     ROOT: `${root}/assignments`,
     BY_ID: (id: string) => `${root}/assignments/${id}`,
     BY_OFFERING: (offeringId: string) => `${root}/assignments/offering/${offeringId}`,
+    STUDENT: (studentId: string) => `${root}/assignments/student/${studentId}`,
     DONE: (id: string) => `${root}/assignments/${id}/done`,
   },
   GRADES: {
@@ -69,6 +73,7 @@ export const API_ENDPOINTS = {
       `${root}/grades/student/${studentId}/offering/${offeringId}/calculation`,
     // Admin only — the API 403s teachers on this one.
     TRANSCRIPT: (studentId: string) => `${root}/grades/student/${studentId}/transcript`,
+    ASSESSMENTS: (studentId: string) => `${root}/grades/student/${studentId}/assessments`,
   },
   ATTENDANCE: {
     ROOT: `${root}/attendance`,
@@ -76,9 +81,11 @@ export const API_ENDPOINTS = {
       `${root}/attendance/offering/${offeringId}/sessions`,
     SESSION_RECORDS: (sessionId: string) => `${root}/attendance/session/${sessionId}`,
     STATS_BY_OFFERING: (offeringId: string) => `${root}/attendance/offering/${offeringId}`,
+    STUDENT: (studentId: string) => `${root}/attendance/student/${studentId}`,
   },
   STUDENTS: {
     ROOT: `${root}/students`,
+    FILTERS: `${root}/students/filters`,
     BY_ID: (id: string) => `${root}/students/${id}`,
     ENROLLMENTS: (id: string) => `${root}/students/${id}/enrollments`,
     // The semester segment is free text matched against course_offerings.semester.

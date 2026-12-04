@@ -9,7 +9,7 @@ type Envelope<T> = { success?: boolean; data?: T };
 const unwrap = <T,>(payload: unknown): T => (payload as Envelope<T>)?.data as T;
 
 export const buildQuery = (
-  params: Record<string, string | number | undefined | null>,
+  params: Record<string, string | number | boolean | undefined | null>,
 ): string => {
   const search = new URLSearchParams();
 

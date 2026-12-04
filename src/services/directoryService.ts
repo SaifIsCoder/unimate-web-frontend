@@ -5,12 +5,18 @@ import type {
   Student,
   StudentDetail,
   StudentEnrollment,
+  StudentListFilter,
+  StudentTimetable,
+  StudentAttendanceSummary,
+  StudentAssignmentItem,
+  StudentAssessmentsResponse,
+  Transcript,
   Teacher,
   TeacherDetail,
   TeacherOffering,
   Paginated,
 } from "@/types/academics";
-import { httpDelete, httpGet, httpPatch } from "./http";
+import { buildQuery, httpDelete, httpGet, httpPatch } from "./http";
 
 /**
  * People directories: students, faculty and administrators.
@@ -21,14 +27,47 @@ import { httpDelete, httpGet, httpPatch } from "./http";
 
 // ── Students (admin-only; read-only in this phase) ───────────────────────────
 
-export const listStudents = (page = 1, limit = 20) =>
-  httpGet<Paginated<Student>>(`${API_ENDPOINTS.STUDENTS.ROOT}?page=${page}&limit=${limit}`);
+export const listStudents = (filters: StudentListFilter | number = 1, limit = 20) => {
+  if (typeof filters === "number") {
+    return httpGet<Paginated<Student>>(`${API_ENDPOINTS.STUDENTS.ROOT}?page=${filters}&limit=${limit}`);
+  }
+  const query = buildQuery({
+    page: filters.page ?? 1,
+    limit: filters.limit ?? 20,
+    search: filters.search,
+    department_id: filters.department_id,
+    batch: filters.batch,
+    semester: filters.semester,
+    is_active: filters.is_active !== undefined ? String(filters.is_active) : undefined,
+    sortBy: filters.sortBy,
+    sortOrder: filters.sortOrder,
+  });
+  return httpGet<Paginated<Student>>(`${API_ENDPOINTS.STUDENTS.ROOT}${query}`);
+};
+
+export const getStudentFilters = () =>
+  httpGet<{ batches: number[] }>(API_ENDPOINTS.STUDENTS.FILTERS);
 
 export const getStudent = (id: string) =>
   httpGet<StudentDetail>(API_ENDPOINTS.STUDENTS.BY_ID(id));
 
 export const getStudentEnrollments = (id: string) =>
   httpGet<StudentEnrollment[]>(API_ENDPOINTS.STUDENTS.ENROLLMENTS(id));
+
+export const getStudentSchedule = (studentId: string) =>
+  httpGet<StudentTimetable>(API_ENDPOINTS.SCHEDULES.STUDENT(studentId));
+
+export const getStudentAttendance = (studentId: string) =>
+  httpGet<StudentAttendanceSummary>(API_ENDPOINTS.ATTENDANCE.STUDENT(studentId));
+
+export const getStudentAssignments = (studentId: string) =>
+  httpGet<StudentAssignmentItem[]>(API_ENDPOINTS.ASSIGNMENTS.STUDENT(studentId));
+
+export const getStudentAssessments = (studentId: string) =>
+  httpGet<StudentAssessmentsResponse>(API_ENDPOINTS.GRADES.ASSESSMENTS(studentId));
+
+export const getStudentTranscript = (studentId: string) =>
+  httpGet<Transcript>(API_ENDPOINTS.GRADES.TRANSCRIPT(studentId));
 
 /**
  * Students actively enrolled in a given semester, each with their offerings

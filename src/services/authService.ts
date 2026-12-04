@@ -73,3 +73,13 @@ export const validateSession = async (): Promise<boolean> => {
     return false;
   }
 };
+
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ message: string }> => {
+  return (await apiRequest(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })) as { message: string };
+};

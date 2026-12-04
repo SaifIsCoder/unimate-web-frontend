@@ -108,3 +108,13 @@ export const submitGradeColumn = async (
 
   return outcome;
 };
+
+export type TeacherAnalyticsData = {
+  total_classes: number;
+  total_students: number;
+  total_assignments: number;
+  avg_attendance: number;
+};
+
+export const getMyAnalytics = () =>
+  httpGet<TeacherAnalyticsData>(API_ENDPOINTS.TEACHERS.MY_ANALYTICS);

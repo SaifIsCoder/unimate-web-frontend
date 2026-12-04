@@ -10,12 +10,13 @@ import RosterPanel from "@/components/teacher/RosterPanel";
 import AttendancePanel from "@/components/teacher/AttendancePanel";
 import AssignmentsPanel from "@/components/teacher/AssignmentsPanel";
 import GradesPanel from "@/components/teacher/GradesPanel";
+import SchedulePanel from "@/components/teacher/SchedulePanel";
 import ClassAnnouncementPanel from "@/components/teacher/ClassAnnouncementPanel";
 import { listEnrollmentsByOffering } from "@/services/enrollmentService";
 import { listMyOfferings } from "@/services/teachingService";
 import type { Enrollment, TeachingOffering } from "@/types/academics";
 
-const TABS = ["Roster", "Attendance", "Assignments", "Grades", "Announce"] as const;
+const TABS = ["Roster", "Attendance", "Assignments", "Grades", "Schedule", "Announce"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ClassDetailPage() {
@@ -158,6 +159,10 @@ export default function ClassDetailPage() {
 
       {tab === "Grades" && offering && (
         <GradesPanel offering={offering} roster={roster} rosterLoading={rosterLoading} />
+      )}
+
+      {tab === "Schedule" && offering && (
+        <SchedulePanel offering={offering} allOfferings={offerings} />
       )}
 
       {tab === "Announce" && offering && (

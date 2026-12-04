@@ -79,9 +79,7 @@ export default function AttendanceReportPage() {
       if (!alive) return;
 
       if (statsResult.status === "fulfilled") {
-        // @ts-expect-error - The backend returns { data, meta } directly
         setStats(statsResult.value.data);
-        // @ts-expect-error
         setMeta(statsResult.value.meta);
         setStatsError(null);
       } else {
