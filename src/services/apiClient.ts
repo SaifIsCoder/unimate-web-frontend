@@ -171,12 +171,91 @@ const fetchWithTimeout = async (url: string, init: RequestInit): Promise<Respons
   }
 };
 
-const refreshAccessToken = async (): Promise<string | null> => {
-  // Single-flight: concurrent 401s must trigger exactly one refresh, or they
-  // race and invalidate each other's rotated refresh token.
+const REFRESH_LOCK_KEY = "unimate_refresh_lock";
+const REFRESH_LOCK_TTL_MS = REQUEST_TIMEOUT_MS + 2_000;
+const REFRESH_LOCK_POLL_MS = 40;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Coordinates token refresh across browser tabs sharing `localStorage`.
+ * Uses the Web Locks API when available, falling back to a TTL-guarded
+ * `localStorage` lock so simultaneous 401s across tabs do not race on the
+ * rotated refresh token.
+ */
+const withCrossTabRefreshLock = async <T>(fn: () => Promise<T>): Promise<T> => {
+  if (!isBrowser()) return fn();
+
+  const locksApi = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (locksApi?.request) {
+    return locksApi.request("unimate_auth_refresh", fn);
+  }
+
+  const lockId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    const raw = window.localStorage.getItem(REFRESH_LOCK_KEY);
+    let active = false;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { id?: string; expiresAt?: number };
+        active = Boolean(parsed?.expiresAt && parsed.expiresAt > Date.now());
+      } catch {
+        active = false;
+      }
+    }
+
+    if (!active) {
+      window.localStorage.setItem(
+        REFRESH_LOCK_KEY,
+        JSON.stringify({ id: lockId, expiresAt: Date.now() + REFRESH_LOCK_TTL_MS }),
+      );
+      try {
+        const confirmRaw = window.localStorage.getItem(REFRESH_LOCK_KEY);
+        const confirm = confirmRaw ? (JSON.parse(confirmRaw) as { id?: string }) : null;
+        if (confirm?.id === lockId) {
+          try {
+            return await fn();
+          } finally {
+            const currentRaw = window.localStorage.getItem(REFRESH_LOCK_KEY);
+            try {
+              const current = currentRaw ? (JSON.parse(currentRaw) as { id?: string }) : null;
+              if (current?.id === lockId) {
+                window.localStorage.removeItem(REFRESH_LOCK_KEY);
+              }
+            } catch {
+              window.localStorage.removeItem(REFRESH_LOCK_KEY);
+            }
+          }
+        }
+      } catch {
+        // Ignore parse error and retry lock acquisition
+      }
+    }
+
+    await sleep(REFRESH_LOCK_POLL_MS);
+  }
+
+  return fn();
+};
+
+const refreshAccessToken = async (failedAccessToken: string | null): Promise<string | null> => {
+  // Fast path: another tab may already have refreshed while our 401 was in flight.
+  const preLockAccess = getAccessToken();
+  if (preLockAccess && failedAccessToken && preLockAccess !== failedAccessToken) {
+    return preLockAccess;
+  }
+
+  // Single-flight within this tab + cross-tab lock across tabs sharing localStorage.
   if (refreshInFlight) return refreshInFlight;
 
-  refreshInFlight = (async () => {
+  refreshInFlight = withCrossTabRefreshLock(async () => {
+    const latestAccessToken = getAccessToken();
+    if (latestAccessToken && failedAccessToken && latestAccessToken !== failedAccessToken) {
+      return latestAccessToken;
+    }
+
     const currentRefreshToken = getRefreshToken();
     if (!currentRefreshToken) {
       handleAuthFailure();
@@ -200,6 +279,19 @@ const refreshAccessToken = async (): Promise<string | null> => {
     const payload = await safeParseJson(response);
 
     if (!response.ok) {
+      // If another tab rotated the token concurrently just before this lock
+      // check, use its fresh access token rather than logging out.
+      const concurrentRefresh = getRefreshToken();
+      const concurrentAccess = getAccessToken();
+      if (
+        concurrentRefresh &&
+        concurrentRefresh !== currentRefreshToken &&
+        concurrentAccess &&
+        concurrentAccess !== failedAccessToken
+      ) {
+        return concurrentAccess;
+      }
+
       const message =
         payload?.error?.message || payload?.message || "Unable to refresh session";
       handleAuthFailure(message);
@@ -217,7 +309,7 @@ const refreshAccessToken = async (): Promise<string | null> => {
 
     setTokens(nextAccessToken, nextRefreshToken || currentRefreshToken, data.role);
     return nextAccessToken;
-  })();
+  });
 
   try {
     return await refreshInFlight;
@@ -281,7 +373,7 @@ export const apiRequest = async (
   });
 
   if (response.status === 401 && retryCount < 1 && !isAuthEndpoint) {
-    const refreshedAccessToken = await refreshAccessToken();
+    const refreshedAccessToken = await refreshAccessToken(accessToken);
 
     if (!refreshedAccessToken) {
       throw new ApiError("Session expired. Please log in again.", 401, {

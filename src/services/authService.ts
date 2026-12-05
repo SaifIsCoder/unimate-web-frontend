@@ -4,6 +4,7 @@ import {
   apiRequest,
   AuthUser,
   clearTokens,
+  getRefreshToken,
   setStoredUser,
   setTokens,
 } from "./apiClient";
@@ -52,7 +53,11 @@ export const loginUser = async (email: string, password: string): Promise<AuthUs
 
 export const logoutUser = async (): Promise<void> => {
   try {
-    await apiRequest(API_ENDPOINTS.AUTH.LOGOUT, { method: "POST" });
+    const refreshToken = getRefreshToken();
+    await apiRequest(API_ENDPOINTS.AUTH.LOGOUT, {
+      method: "POST",
+      ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),
+    });
   } catch {
     // Best-effort — always clear local session regardless of network outcome.
   } finally {
