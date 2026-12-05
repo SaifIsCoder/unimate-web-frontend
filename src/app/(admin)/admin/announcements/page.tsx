@@ -90,20 +90,16 @@ export default function AnnouncementsPage() {
     }
   }, [page, limit]);
 
-  // Async closure keeps setState off the synchronous effect path; `alive`
-  // guards against a response landing after unmount.
+  // Load static reference data (departments, offerings, profile) once on mount.
   useEffect(() => {
     let alive = true;
 
     void (async () => {
-      // All four are independent: the pickers degrade to empty, only the
-      // announcement list surfaces an error.
-      const [departmentResult, offeringResult, profileResult, listResult] =
+      const [departmentResult, offeringResult, profileResult] =
         await Promise.allSettled([
           listDepartments(1, 100),
           listOfferings(1, 100),
           getMyAdminProfile(),
-          listAnnouncements({ page, limit }),
         ]);
 
       if (!alive) return;
@@ -121,16 +117,31 @@ export default function AnnouncementsPage() {
       } else {
         setProfile(null);
       }
+    })();
 
-      if (listResult.status === "fulfilled") {
-        setAnnouncements(listResult.value.data);
-        setMeta(listResult.value.meta);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Load paginated announcements whenever page or limit changes.
+  useEffect(() => {
+    let alive = true;
+
+    void (async () => {
+      try {
+        const pageResult = await listAnnouncements({ page, limit });
+        if (!alive) return;
+        setAnnouncements(pageResult.data);
+        setMeta(pageResult.meta);
         setListError(null);
-      } else {
-        setListError(errorMessage(listResult.reason, "Could not load announcements."));
+      } catch (error) {
+        if (alive) {
+          setListError(errorMessage(error, "Could not load announcements."));
+        }
+      } finally {
+        if (alive) setLoading(false);
       }
-
-      setLoading(false);
     })();
 
     return () => {

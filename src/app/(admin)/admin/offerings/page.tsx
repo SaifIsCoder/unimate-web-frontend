@@ -92,33 +92,45 @@ export default function OfferingsPage() {
     }
   }, [page, limit]);
 
-  // Async closure keeps setState off the synchronous effect path; `alive`
-  // guards against a response landing after unmount.
+  // Load static reference data (courses, teachers) once on mount.
   useEffect(() => {
     let alive = true;
 
     void (async () => {
-      // Courses and teachers only populate pickers, so they degrade to empty.
-      const [courseResult, teacherResult, offeringResult] = await Promise.allSettled([
+      const [courseResult, teacherResult] = await Promise.allSettled([
         listCourses(),
         listTeachers(),
-        listOfferings(page, limit),
       ]);
 
       if (!alive) return;
 
       setCourses(courseResult.status === "fulfilled" ? courseResult.value.data : []);
       setTeachers(teacherResult.status === "fulfilled" ? teacherResult.value.data : []);
+    })();
 
-      if (offeringResult.status === "fulfilled") {
-        setOfferings(offeringResult.value.data);
-        setMeta(offeringResult.value.meta);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Load paginated offerings whenever page or limit changes.
+  useEffect(() => {
+    let alive = true;
+
+    void (async () => {
+      try {
+        const offeringResult = await listOfferings(page, limit);
+        if (!alive) return;
+        setOfferings(offeringResult.data);
+        setMeta(offeringResult.meta);
         setListError(null);
-      } else {
-        setListError(errorMessage(offeringResult.reason, "Could not load offerings."));
+      } catch (error) {
+        if (alive) {
+          setListError(errorMessage(error, "Could not load offerings."));
+        }
+      } finally {
+        if (alive) setLoading(false);
       }
-
-      setLoading(false);
     })();
 
     return () => {

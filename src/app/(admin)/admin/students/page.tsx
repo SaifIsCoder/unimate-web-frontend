@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ComponentCard from "@/components/common/ComponentCard";
@@ -19,6 +19,39 @@ import type { SemesterStudent, Student, PageMeta, Department } from "@/types/aca
 
 type Mode = "all" | "semester";
 
+const SEMESTER_FILTER_OPTIONS = [
+  { value: "", label: "All Semesters" },
+  { value: "1", label: "Semester 1" },
+  { value: "2", label: "Semester 2" },
+  { value: "3", label: "Semester 3" },
+  { value: "4", label: "Semester 4" },
+  { value: "5", label: "Semester 5" },
+  { value: "6", label: "Semester 6" },
+  { value: "7", label: "Semester 7" },
+  { value: "8", label: "Semester 8" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All Statuses" },
+  { value: "true", label: "Active" },
+  { value: "false", label: "Inactive" },
+];
+
+const SORT_OPTIONS = [
+  { value: "roll_number", label: "Sort by Roll Number" },
+  { value: "name", label: "Sort by Name" },
+  { value: "email", label: "Sort by Email" },
+  { value: "batch", label: "Sort by Batch" },
+  { value: "department", label: "Sort by Department" },
+  { value: "current_semester", label: "Sort by Semester" },
+  { value: "created_at", label: "Sort by Join Date" },
+];
+
+const SORT_ORDER_OPTIONS = [
+  { value: "asc", label: "Ascending (A-Z, 1-9)" },
+  { value: "desc", label: "Descending (Z-A, 9-1)" },
+];
+
 export default function StudentDirectoryPage() {
   const [mode, setMode] = useState<Mode>("all");
 
@@ -32,6 +65,7 @@ export default function StudentDirectoryPage() {
 
   // Filters
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [departmentId, setDepartmentId] = useState<string>("");
   const [batch, setBatch] = useState<string>("");
   const [semesterFilter, setSemesterFilter] = useState<string>("");
@@ -75,6 +109,14 @@ export default function StudentDirectoryPage() {
     };
   }, []);
 
+  // Debounce search input to avoid firing an API request per keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Fetch students with server-side filters, pagination & sorting
   useEffect(() => {
     if (mode !== "all") return;
@@ -86,7 +128,7 @@ export default function StudentDirectoryPage() {
         const response = await listStudents({
           page,
           limit,
-          search: search.trim() || undefined,
+          search: debouncedSearch || undefined,
           department_id: departmentId ? Number(departmentId) : undefined,
           batch: batch ? Number(batch) : undefined,
           semester: semesterFilter || undefined,
@@ -110,7 +152,7 @@ export default function StudentDirectoryPage() {
     return () => {
       alive = false;
     };
-  }, [mode, page, limit, search, departmentId, batch, semesterFilter, isActiveFilter, sortBy, sortOrder]);
+  }, [mode, page, limit, debouncedSearch, departmentId, batch, semesterFilter, isActiveFilter, sortBy, sortOrder]);
 
   const handleResetFilters = () => {
     setSearch("");
@@ -148,7 +190,7 @@ export default function StudentDirectoryPage() {
     }
   };
 
-  const nameCell = (row: Student) => (
+  const nameCell = useCallback((row: Student) => (
     <div className="flex items-center gap-3">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
         {(row.name || row.roll_number || "S").slice(0, 2).toUpperCase()}
@@ -167,9 +209,9 @@ export default function StudentDirectoryPage() {
         )}
       </div>
     </div>
-  );
+  ), []);
 
-  const allColumns: Column<Student>[] = [
+  const allColumns: Column<Student>[] = useMemo(() => [
     { key: "roll", header: "Student", render: nameCell },
     { key: "email", header: "Email", render: (row) => row.email },
     {
@@ -229,9 +271,9 @@ export default function StudentDirectoryPage() {
         </Link>
       ),
     },
-  ];
+  ], [nameCell]);
 
-  const semesterColumns: Column<SemesterStudent>[] = [
+  const semesterColumns: Column<SemesterStudent>[] = useMemo(() => [
     { key: "roll", header: "Student", render: nameCell },
     { key: "email", header: "Email", render: (row) => row.email },
     {
@@ -270,57 +312,29 @@ export default function StudentDirectoryPage() {
         </Link>
       ),
     },
-  ];
+  ], [nameCell]);
 
   // Options for dropdowns
-  const departmentOptions = [
+  const departmentOptions = useMemo(() => [
     { value: "", label: "All Departments" },
     ...departments.map((d) => ({
       value: String(d.id),
       label: `${d.name} (${d.code})`,
     })),
-  ];
+  ], [departments]);
 
-  const batchOptions = [
+  const batchOptions = useMemo(() => [
     { value: "", label: "All Batches" },
     ...batches.map((b) => ({
       value: String(b),
       label: `Batch ${b}`,
     })),
-  ];
+  ], [batches]);
 
-  const semesterFilterOptions = [
-    { value: "", label: "All Semesters" },
-    { value: "1", label: "Semester 1" },
-    { value: "2", label: "Semester 2" },
-    { value: "3", label: "Semester 3" },
-    { value: "4", label: "Semester 4" },
-    { value: "5", label: "Semester 5" },
-    { value: "6", label: "Semester 6" },
-    { value: "7", label: "Semester 7" },
-    { value: "8", label: "Semester 8" },
-  ];
-
-  const statusOptions = [
-    { value: "", label: "All Statuses" },
-    { value: "true", label: "Active" },
-    { value: "false", label: "Inactive" },
-  ];
-
-  const sortOptions = [
-    { value: "roll_number", label: "Sort by Roll Number" },
-    { value: "name", label: "Sort by Name" },
-    { value: "email", label: "Sort by Email" },
-    { value: "batch", label: "Sort by Batch" },
-    { value: "department", label: "Sort by Department" },
-    { value: "current_semester", label: "Sort by Semester" },
-    { value: "created_at", label: "Sort by Join Date" },
-  ];
-
-  const sortOrderOptions = [
-    { value: "asc", label: "Ascending (A-Z, 1-9)" },
-    { value: "desc", label: "Descending (Z-A, 9-1)" },
-  ];
+  const semesterFilterOptions = SEMESTER_FILTER_OPTIONS;
+  const statusOptions = STATUS_OPTIONS;
+  const sortOptions = SORT_OPTIONS;
+  const sortOrderOptions = SORT_ORDER_OPTIONS;
 
   return (
     <div className="space-y-6">

@@ -6,12 +6,31 @@ import { useParams } from "next/navigation";
 import ComponentCard from "@/components/common/ComponentCard";
 import Badge from "@/components/ui/badge/Badge";
 import { errorMessage } from "@/components/admin/FeedbackBanner";
+import dynamic from "next/dynamic";
 import RosterPanel from "@/components/teacher/RosterPanel";
-import AttendancePanel from "@/components/teacher/AttendancePanel";
-import AssignmentsPanel from "@/components/teacher/AssignmentsPanel";
-import GradesPanel from "@/components/teacher/GradesPanel";
-import SchedulePanel from "@/components/teacher/SchedulePanel";
-import ClassAnnouncementPanel from "@/components/teacher/ClassAnnouncementPanel";
+
+const TabFallback = () => (
+  <div className="rounded-2xl border border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+    Loading panel…
+  </div>
+);
+
+const AttendancePanel = dynamic(() => import("@/components/teacher/AttendancePanel"), {
+  loading: TabFallback,
+});
+const AssignmentsPanel = dynamic(() => import("@/components/teacher/AssignmentsPanel"), {
+  loading: TabFallback,
+});
+const GradesPanel = dynamic(() => import("@/components/teacher/GradesPanel"), {
+  loading: TabFallback,
+});
+const SchedulePanel = dynamic(() => import("@/components/teacher/SchedulePanel"), {
+  loading: TabFallback,
+});
+const ClassAnnouncementPanel = dynamic(
+  () => import("@/components/teacher/ClassAnnouncementPanel"),
+  { loading: TabFallback },
+);
 import { listEnrollmentsByOffering } from "@/services/enrollmentService";
 import { listMyOfferings } from "@/services/teachingService";
 import type { Enrollment, TeachingOffering } from "@/types/academics";

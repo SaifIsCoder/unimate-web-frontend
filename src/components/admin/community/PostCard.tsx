@@ -13,7 +13,7 @@ type PostCardProps = {
   onRestore?: () => void;
 };
 
-export default function PostCard({
+function PostCard({
   post,
   isDetail = false,
   onHide,
@@ -103,3 +103,5 @@ export default function PostCard({
     </ComponentCard>
   );
 }
+
+export default React.memo(PostCard);

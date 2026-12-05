@@ -38,7 +38,7 @@ const cellBase = "px-5 py-4 text-sm text-gray-700 dark:text-gray-300";
  * Read-only list rendering shared by the admin screens. Wide tables scroll
  * inside their own container so the page body never scrolls sideways.
  */
-export default function DataTable<T>({
+function DataTableInner<T>({
   columns,
   rows,
   rowKey,
@@ -161,3 +161,6 @@ export default function DataTable<T>({
     </div>
   );
 }
+
+const DataTable = React.memo(DataTableInner) as typeof DataTableInner;
+export default DataTable;
