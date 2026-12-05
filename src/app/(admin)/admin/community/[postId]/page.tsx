@@ -14,14 +14,12 @@ import {
 } from "@/services/communityService";
 import type { CommunityPostDetail } from "@/types/community";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
-type PostDetailPageProps = {
-  params: { postId: string };
-};
-
-export default function PostDetailPage({ params }: PostDetailPageProps) {
+export default function PostDetailPage() {
   const router = useRouter();
+  const params = useParams<{ postId: string }>();
+  const postId = params?.postId;
   const [postDetail, setPostDetail] = useState<CommunityPostDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -40,10 +38,11 @@ export default function PostDetailPage({ params }: PostDetailPageProps) {
   const [mutating, setMutating] = useState(false);
 
   const fetchPost = async (p: number, resetLoading = true) => {
+    if (!postId) return;
     if (resetLoading) setLoading(true);
     setFeedback(null);
     try {
-      const response = await getPostDetail(params.postId, { page: p, limit: 50 });
+      const response = await getPostDetail(postId, { page: p, limit: 50 });
       setPostDetail(response);
       setPage(p);
     } catch (err) {
@@ -58,11 +57,12 @@ export default function PostDetailPage({ params }: PostDetailPageProps) {
   };
 
   useEffect(() => {
+    if (!postId) return;
     let alive = true;
 
     void (async () => {
       try {
-        const response = await getPostDetail(params.postId, { page: 1, limit: 50 });
+        const response = await getPostDetail(postId, { page: 1, limit: 50 });
         if (!alive) return;
         setPostDetail(response);
         setPage(1);
@@ -81,13 +81,14 @@ export default function PostDetailPage({ params }: PostDetailPageProps) {
     return () => {
       alive = false;
     };
-  }, [params.postId]);
+  }, [postId]);
 
   // Handle Post Actions
   const handlePostDelete = async () => {
+    if (!postId) return;
     setMutating(true);
     try {
-      await deletePost(params.postId);
+      await deletePost(postId);
       router.push("/admin/community");
     } catch (err) {
       setFeedback({
@@ -101,9 +102,10 @@ export default function PostDetailPage({ params }: PostDetailPageProps) {
   };
 
   const handlePostHide = async () => {
+    if (!postId) return;
     setMutating(true);
     try {
-      const updated = await updatePostStatus(params.postId, "hidden");
+      const updated = await updatePostStatus(postId, "hidden");
       if (postDetail) setPostDetail({ ...postDetail, status: updated.status });
       setPendingPostHide(false);
     } catch (err) {
@@ -118,9 +120,10 @@ export default function PostDetailPage({ params }: PostDetailPageProps) {
   };
 
   const handlePostRestore = async () => {
+    if (!postId) return;
     setMutating(true);
     try {
-      const updated = await updatePostStatus(params.postId, "active");
+      const updated = await updatePostStatus(postId, "active");
       if (postDetail) setPostDetail({ ...postDetail, status: updated.status });
       setPendingPostRestore(false);
     } catch (err) {
