@@ -19,6 +19,8 @@ type WeightsEditorProps = {
   hasPractical?: boolean;
   /** Enrolled student count, if known — makes the warning concrete. */
   affectedStudents?: number;
+  /** Whether the assigned teacher differs from the offering's saved teacher. */
+  teacherChanged?: boolean;
   submitting?: boolean;
   serverError?: string | null;
   onSave: (weights: Weights) => void;
@@ -45,6 +47,7 @@ export default function WeightsEditor({
   offering,
   hasPractical,
   affectedStudents,
+  teacherChanged = false,
   submitting = false,
   serverError = null,
   onSave,
@@ -70,6 +73,7 @@ export default function WeightsEditor({
   const blocking = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   const changed = weightsChanged(original, parsed);
+  const hasAnyChange = changed || teacherChanged;
   const total = weightsTotal(parsed);
 
   const setField = (key: keyof Weights, value: string) => {
@@ -195,14 +199,16 @@ export default function WeightsEditor({
         </Button>
         <button
           type="button"
-          disabled={submitting || !changed || blocking.length > 0}
-          onClick={() => (acknowledged ? onSave(parsed) : setAcknowledged(true))}
+          disabled={submitting || !hasAnyChange || blocking.length > 0}
+          onClick={() => (!changed || acknowledged ? onSave(parsed) : setAcknowledged(true))}
           className="inline-flex items-center rounded-lg bg-error-500 px-4 py-3 text-sm font-medium text-white transition hover:bg-error-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitting
             ? "Saving…"
-            : !changed
+            : !hasAnyChange
             ? "No changes"
+            : !changed
+            ? "Save teacher"
             : acknowledged
             ? "Yes — rewrite grades for this class"
             : "Save new weights"}

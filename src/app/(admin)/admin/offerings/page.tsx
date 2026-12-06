@@ -73,8 +73,9 @@ export default function OfferingsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  /** Offering whose weights are being edited, if any. */
+  /** Offering currently being edited (teacher assignment & weights), if any. */
   const [weightsFor, setWeightsFor] = useState<Offering | null>(null);
+  const [editTeacherId, setEditTeacherId] = useState<string>("");
   const [savingWeights, setSavingWeights] = useState(false);
   const [weightsError, setWeightsError] = useState<string | null>(null);
 
@@ -283,12 +284,13 @@ export default function OfferingsPage() {
           type="button"
           onClick={() => {
             setWeightsFor(row);
+            setEditTeacherId(row.teacher_id ?? "");
             setWeightsError(null);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
         >
-          Edit weights
+          Edit offering
         </button>
       ),
     },
@@ -301,32 +303,57 @@ export default function OfferingsPage() {
       <div className="space-y-6">
         {weightsFor && (
           <ComponentCard
-            title={`Assessment weights — ${weightsFor.course_code} · ${weightsFor.section}`}
+            title={`Edit offering — ${weightsFor.course_code} · ${weightsFor.section}`}
             desc={`${weightsFor.course_title} · ${weightsFor.semester}`}
           >
+            <div className="mb-5">
+              <FormRow
+                label="Assigned Teacher"
+                htmlFor="edit_teacher_id"
+                hint="Grading, attendance, and scheduling key off the assigned teacher."
+              >
+                <Select
+                  id="edit_teacher_id"
+                  value={editTeacherId}
+                  placeholder="Leave unassigned"
+                  options={teachers.map((teacher) => ({
+                    value: teacher.id,
+                    label: `${teacher.email} (${teacher.employee_id})`,
+                  }))}
+                  onChange={setEditTeacherId}
+                />
+              </FormRow>
+            </div>
             <WeightsEditor
               offering={weightsFor}
+              teacherChanged={editTeacherId !== (weightsFor.teacher_id ?? "")}
               submitting={savingWeights}
               serverError={weightsError}
               onCancel={() => {
                 setWeightsFor(null);
+                setEditTeacherId("");
                 setWeightsError(null);
               }}
               onSave={async (weights) => {
                 setSavingWeights(true);
                 setWeightsError(null);
                 try {
-                  await updateOffering(weightsFor.id, weights);
+                  await updateOffering(weightsFor.id, {
+                    ...weights,
+                    teacher_id: editTeacherId || null,
+                  });
+                  const assignedTeacher = teachers.find((t) => t.id === editTeacherId);
                   setFeedback({
                     variant: "success",
-                    title: "Weights updated",
-                    message: `${weightsFor.course_code} · ${weightsFor.section} now uses ${weights.mid_weight}/${weights.sessional_weight}/${weights.final_weight}/${weights.practical_weight}. Every grade on this offering has been recalculated.`,
+                    title: "Offering updated",
+                    message: `${weightsFor.course_code} · ${weightsFor.section} now uses ${weights.mid_weight}/${weights.sessional_weight}/${weights.final_weight}/${weights.practical_weight} weights${assignedTeacher ? ` and is assigned to ${assignedTeacher.email}` : " (unassigned)"}.`,
                   });
                   setWeightsFor(null);
+                  setEditTeacherId("");
                   void refresh();
                 } catch (error) {
                   setWeightsError(
-                    errorMessage(error, "The server rejected the new weights."),
+                    errorMessage(error, "The server rejected the offering update."),
                   );
                 } finally {
                   setSavingWeights(false);
